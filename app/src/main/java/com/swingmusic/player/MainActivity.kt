@@ -3,9 +3,14 @@ package com.swingmusic.player
 import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.media.MediaMetadataRetriever
+import android.provider.OpenableColumns
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
+import android.view.View
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -37,6 +42,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var streamUrl: EditText
     private lateinit var streamName: EditText
     private lateinit var results: LinearLayout
+    private lateinit var currentTrack: TextView
 
     private val pickAudio = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris: List<Uri> ->
         uris.forEachIndexed { index, uri ->
@@ -47,7 +53,8 @@ class MainActivity : AppCompatActivity() {
                 )
             } catch (_: Exception) { }
 
-            play(uri, "Local song ${index + 1}")
+            val (title, artist) = readSongInfo(uri)
+            play(uri, title, artist)
         }
     }
 
@@ -58,71 +65,226 @@ class MainActivity : AppCompatActivity() {
         connectController()
     }
 
+
     private fun buildUi() {
-        val page = LinearLayout(this).apply {
+        fun dp(value: Int): Int =
+            (value * resources.displayMetrics.density).toInt()
+
+        fun panel(color: Int = 0xFF171322.toInt()): GradientDrawable =
+            GradientDrawable().apply {
+                setColor(color)
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), 0xFF34264A.toInt())
+            }
+
+        fun label(value: String, size: Float, color: Int = Color.WHITE) =
+            TextView(this).apply {
+                text = value
+                textSize = size
+                setTextColor(color)
+            }
+
+        fun heading(value: String) = label(value, 20f).apply {
+            setPadding(0, dp(22), 0, dp(12))
+        }
+
+        fun button(value: String, action: () -> Unit) =
+            Button(this).apply {
+                text = value
+                textSize = 13f
+                isAllCaps = false
+                setTextColor(Color.WHITE)
+                background = panel(0xFF7028D8.toInt())
+                setPadding(dp(10), dp(8), dp(10), dp(8))
+                setOnClickListener { action() }
+            }
+
+        fun field(hintText: String) = EditText(this).apply {
+            hint = hintText
+            textSize = 14f
+            setHintTextColor(0xFF9A91A8.toInt())
+            setTextColor(Color.WHITE)
+            setSingleLine(true)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = panel()
+        }
+
+        val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(22, 24, 22, 28)
-            setBackgroundColor(0xFF100D1C.toInt())
-        }
-        fun heading(text: String, size: Float = 18f) = TextView(this).apply {
-            this.text = text; textSize = size; setTextColor(0xFFFFFFFF.toInt())
-            setPadding(0, 12, 0, 8)
-        }
-        fun field(hintText: String): EditText = EditText(this).apply {
-            hint = hintText; setHintTextColor(0xFFAAA0BB.toInt()); setTextColor(0xFFFFFFFF.toInt())
-            setSingleLine(true); setPadding(14, 8, 14, 8)
-            setBackgroundColor(0xFF211A31.toInt())
-        }
-        fun button(label: String, action: () -> Unit) = Button(this).apply {
-            text = label; setOnClickListener { action() }
+            setPadding(dp(16), dp(12), dp(16), dp(8))
+            setBackgroundColor(0xFF09070F.toInt())
         }
 
-        page.addView(heading("♫  Swing Music", 28f))
-        page.addView(heading("Offline + Online • Background playback", 13f))
-        status = heading("Connecting to the music player…", 13f)
-        page.addView(status)
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(2), dp(4), dp(2), dp(24))
+        }
 
-        page.addView(heading("OFFLINE MUSIC"))
-        page.addView(button("Choose audio from this phone") {
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(content)
+        }
+
+        // Brand header
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(8), 0, dp(18))
+        }
+
+        val logo = label("♫", 30f).apply {
+            gravity = Gravity.CENTER
+            background = panel(0xFF7028D8.toInt())
+            setPadding(dp(12), dp(4), dp(12), dp(4))
+        }
+
+        val brand = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), 0, 0, 0)
+            addView(label("Swing Music", 23f))
+            addView(label("YOUR MUSIC. YOUR WORLD.", 9f, 0xFFB9A6D5.toInt()))
+        }
+
+        header.addView(logo)
+        header.addView(brand)
+        header.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        header.addView(label("●", 15f, 0xFFB65CFF.toInt()))
+        content.addView(header)
+
+        // Hero panel
+        val hero = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(20))
+            background = panel(0xFF211039.toInt())
+        }
+
+        hero.addView(label("FEEL EVERY BEAT", 11f, 0xFFD6A9FF.toInt()))
+        hero.addView(label("Feel the Music.", 30f).apply {
+            setPadding(0, dp(8), 0, dp(4))
+        })
+        hero.addView(label("Discover your sound. Play it your way.", 13f, 0xFFD0C5DC.toInt()))
+        hero.addView(button("♫   Choose Music") {
+            pickAudio.launch(arrayOf("audio/*"))
+        }.apply {
+            setPadding(dp(12), dp(4), dp(12), dp(4))
+        })
+        content.addView(hero)
+
+        // Status
+        status = label("Connecting to your music player…", 12f, 0xFFBFA8D8.toInt()).apply {
+            setPadding(dp(4), dp(12), dp(4), dp(4))
+        }
+        content.addView(status)
+
+        // Library section
+        val librarySection = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        librarySection.addView(heading("Your Library"))
+        librarySection.addView(label(
+            "Choose audio files from your phone. Song titles and artists will appear when available.",
+            13f, 0xFFB8AEC5.toInt()
+        ))
+        librarySection.addView(button("＋   Select songs from this phone") {
             pickAudio.launch(arrayOf("audio/*"))
         })
+        content.addView(librarySection)
 
-        page.addView(heading("DIRECT STREAM"))
+        // Search section
+        val searchSection = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        searchSection.addView(heading("Explore Music"))
+        searchSection.addView(label("Search online music", 14f, 0xFFBFA8D8.toInt()))
+        clientId = field("Jamendo Client ID")
+        query = field("Search song, artist or keyword")
+        searchSection.addView(clientId)
+        searchSection.addView(query)
+        searchSection.addView(button("⌕   Search Jamendo") { searchJamendo() })
+        results = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        searchSection.addView(results)
+
+        searchSection.addView(heading("Play from a link"))
         streamName = field("Song or stream name")
         streamUrl = field("HTTPS audio stream URL")
-        page.addView(streamName); page.addView(streamUrl)
-        page.addView(button("Play direct audio link") {
+        searchSection.addView(streamName)
+        searchSection.addView(streamUrl)
+        searchSection.addView(button("▶   Play audio link") {
             val url = streamUrl.text.toString().trim()
             if (!url.startsWith("https://")) {
                 toast("Please use a valid HTTPS audio link")
             } else {
-                play(Uri.parse(url), streamName.text.toString().ifBlank { "Online stream" })
+                play(
+                    Uri.parse(url),
+                    streamName.text.toString().ifBlank { "Online stream" }
+                )
             }
         })
+        content.addView(searchSection)
 
-        page.addView(heading("JAMENDO MUSIC"))
-        clientId = field("Your Jamendo Client ID")
-        query = field("Search artist, song or keyword")
-        page.addView(clientId); page.addView(query)
-        page.addView(button("Search Jamendo") { searchJamendo() })
-        results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        page.addView(results)
+        // Honest empty state until songs are selected
+        content.addView(heading("Recently Played"))
+        content.addView(label(
+            "Your listening history will appear here as you play music.",
+            13f, 0xFFB8AEC5.toInt()
+        ))
 
-        page.addView(heading("PLAYER CONTROLS"))
+        // Mini player
+        val mini = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(10), dp(14), dp(8))
+            background = panel(0xFF171020.toInt())
+        }
+
+        currentTrack = label("♫   No song playing", 14f)
+        mini.addView(currentTrack)
+
         val controls = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        controls.addView(button("Previous") { controller?.seekToPreviousMediaItem() })
-        controls.addView(button("Play / Pause") {
+        controls.addView(button("|◀") { controller?.seekToPreviousMediaItem() })
+        controls.addView(button("▶ / ❚❚") {
             controller?.let { if (it.isPlaying) it.pause() else it.play() }
         })
-        controls.addView(button("Next") { controller?.seekToNextMediaItem() })
-        page.addView(controls)
-        page.addView(button("Stop playback") { controller?.stop(); status.text = "Playback stopped" })
+        controls.addView(button("▶|") { controller?.seekToNextMediaItem() })
+        controls.addView(button("■") {
+            controller?.stop()
+            currentTrack.text = "♫   Playback stopped"
+            status.text = "Playback stopped"
+        })
+        mini.addView(controls)
 
-        val scroll = ScrollView(this).apply { addView(page) }
-        setContentView(scroll)
+        // Bottom navigation
+        val nav = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, dp(6), 0, 0)
+        }
+
+        fun navButton(name: String, target: View) {
+            nav.addView(button(name) {
+                scroll.post {
+                    scroll.smoothScrollTo(0, target.top)
+                }
+            }, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                marginEnd = dp(3)
+            })
+        }
+
+        navButton("⌂ Home", content)
+        navButton("⌕ Search", searchSection)
+        navButton("♫ Library", librarySection)
+        navButton("♥ Likes", librarySection)
+
+        root.addView(scroll, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+        root.addView(mini)
+        root.addView(nav)
+        setContentView(root)
     }
 
     private fun connectController() {
@@ -138,7 +300,40 @@ class MainActivity : AppCompatActivity() {
         }, ContextCompat.getMainExecutor(this))
     }
 
-    private fun play(uri: Uri, title: String) {
+
+    private fun readSongInfo(uri: Uri): Pair<String, String> {
+        var fileName = "Unknown song"
+
+        try {
+            contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                val column = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (cursor.moveToFirst() && column >= 0) {
+                    fileName = cursor.getString(column)
+                        ?.substringBeforeLast(".")
+                        ?.takeIf { it.isNotBlank() } ?: fileName
+                }
+            }
+        } catch (_: Exception) { }
+
+        var title = fileName
+        var artist = "Unknown artist"
+        val retriever = MediaMetadataRetriever()
+
+        try {
+            retriever.setDataSource(this, uri)
+            title = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)
+                ?.takeIf { it.isNotBlank() } ?: fileName
+            artist = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)
+                ?.takeIf { it.isNotBlank() } ?: artist
+        } catch (_: Exception) {
+        } finally {
+            try { retriever.release() } catch (_: Exception) { }
+        }
+
+        return Pair(title, artist)
+    }
+
+    private fun play(uri: Uri, title: String, artist: String = "Unknown artist") {
         val player = controller
         if (player == null) {
             toast("Player is still starting. Try again in a moment.")
@@ -150,7 +345,7 @@ class MainActivity : AppCompatActivity() {
             .setMediaMetadata(
                 MediaMetadata.Builder()
                     .setTitle(title)
-                    .setArtist("Swing Music")
+                    .setArtist(artist)
                     .build()
             )
             .build()
@@ -166,6 +361,7 @@ class MainActivity : AppCompatActivity() {
             player.play()
         }
 
+        currentTrack.text = "♫   $title • $artist"
         status.text = "Added to queue: $title"
     }
 
@@ -201,7 +397,7 @@ class MainActivity : AppCompatActivity() {
                         if (audio.startsWith("https://")) {
                             results.addView(Button(this).apply {
                                 text = "$title — $artist"
-                                setOnClickListener { play(Uri.parse(audio), title) }
+                                setOnClickListener { play(Uri.parse(audio), title, artist) }
                             })
                         }
                     }
