@@ -18,6 +18,7 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
@@ -37,11 +38,16 @@ class MainActivity : AppCompatActivity() {
     private lateinit var streamName: EditText
     private lateinit var results: LinearLayout
 
-    private val pickAudio = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        uri?.let {
-            try { contentResolver.takePersistableUriPermission(it, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            catch (_: Exception) { }
-            play(it, "Local audio")
+    private val pickAudio = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris: List<Uri> ->
+        uris.forEachIndexed { index, uri ->
+            try {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: Exception) { }
+
+            play(uri, "Local song ${index + 1}")
         }
     }
 
@@ -138,14 +144,29 @@ class MainActivity : AppCompatActivity() {
             toast("Player is still starting. Try again in a moment.")
             return
         }
+
         val item = MediaItem.Builder()
             .setUri(uri)
-            .setMediaMetadata(MediaMetadata.Builder().setTitle(title).setArtist("Swing Music").build())
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle(title)
+                    .setArtist("Swing Music")
+                    .build()
+            )
             .build()
-        player.setMediaItem(item)
-        player.prepare()
-        player.play()
-        status.text = "Playing: $title • Background playback active"
+
+        val wasEmpty = player.mediaItemCount == 0
+        val wasEnded = player.playbackState == Player.STATE_ENDED
+
+        player.addMediaItem(item)
+
+        if (wasEmpty || wasEnded) {
+            player.seekToDefaultPosition(player.mediaItemCount - 1)
+            player.prepare()
+            player.play()
+        }
+
+        status.text = "Added to queue: $title"
     }
 
     private fun searchJamendo() {
