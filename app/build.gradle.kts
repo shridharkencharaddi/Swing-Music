@@ -20,7 +20,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
 
     signingConfigs {
         create("release") {
@@ -39,6 +38,12 @@ android {
             val storePath = System.getenv("SIGNING_KEYSTORE_PATH")
             if (!storePath.isNullOrBlank()) signingConfig = signingConfigs.getByName("release")
         }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
 }
 
