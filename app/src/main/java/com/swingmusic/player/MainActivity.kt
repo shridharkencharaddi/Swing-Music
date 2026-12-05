@@ -5,6 +5,8 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.media.MediaMetadataRetriever
 import android.provider.OpenableColumns
+import android.provider.MediaStore
+import android.content.ContentUris
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
@@ -43,6 +45,22 @@ class MainActivity : AppCompatActivity() {
     private lateinit var streamName: EditText
     private lateinit var results: LinearLayout
     private lateinit var currentTrack: TextView
+    private lateinit var localResults: LinearLayout
+    private lateinit var localSearch: EditText
+    private lateinit var sortButton: Button
+    private val localTracks = mutableListOf<LocalTrack>()
+    private val sortModes = listOf("Recently added", "Title A-Z", "Artist A-Z", "Longest", "Largest")
+    private var sortIndex = 0
+
+    private data class LocalTrack(
+        val uri: Uri,
+        val title: String,
+        val artist: String,
+        val album: String,
+        val duration: Long,
+        val size: Long,
+        val dateAdded: Long
+    )
 
     private val pickAudio = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris: List<Uri> ->
         uris.forEachIndexed { index, uri ->
@@ -57,6 +75,12 @@ class MainActivity : AppCompatActivity() {
             play(uri, title, artist)
         }
     }
+
+    private val requestAudioPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) scanLocalMusic()
+            else toast("Allow audio access to scan your music.")
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -182,10 +206,34 @@ class MainActivity : AppCompatActivity() {
         }
         librarySection.addView(heading("Your Library"))
         librarySection.addView(label(
-            "Choose audio files from your phone. Song titles and artists will appear when available.",
+            "Find and play music stored on your phone.",
             13f, 0xFFB8AEC5.toInt()
         ))
-        librarySection.addView(button("＋   Select songs from this phone") {
+
+        localSearch = field("Search songs, artists or albums")
+        librarySection.addView(localSearch)
+
+        librarySection.addView(button("⌕   Search my library") {
+            renderLocalTracks()
+        })
+
+        sortButton = button("Sort: Recently added") {
+            sortIndex = (sortIndex + 1) % sortModes.size
+            sortButton.text = "Sort: ${sortModes[sortIndex]}"
+            renderLocalTracks()
+        }
+        librarySection.addView(sortButton)
+
+        librarySection.addView(button("↻   Scan phone music") {
+            ensureAudioPermission()
+        })
+
+        localResults = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        librarySection.addView(localResults)
+
+        librarySection.addView(button("＋   Select songs manually") {
             pickAudio.launch(arrayOf("audio/*"))
         })
         content.addView(librarySection)
@@ -285,6 +333,142 @@ class MainActivity : AppCompatActivity() {
         root.addView(mini)
         root.addView(nav)
         setContentView(root)
+    }
+
+    private fun ensureAudioPermission() {
+        val permission = if (Build.VERSION.SDK_INT >= 33) {
+            Manifest.permission.READ_MEDIA_AUDIO
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+
+        if (ContextCompat.checkSelfPermission(this, permission) ==
+            PackageManager.PERMISSION_GRANTED) {
+            scanLocalMusic()
+        } else {
+            requestAudioPermission.launch(permission)
+        }
+    }
+
+    private fun scanLocalMusic() {
+        status.text = "Scanning music on your phone…"
+        executor.execute {
+            val found = mutableListOf<LocalTrack>()
+            try {
+                val collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+                val projection = arrayOf(
+                    MediaStore.Audio.Media._ID,
+                    MediaStore.Audio.Media.TITLE,
+                    MediaStore.Audio.Media.ARTIST,
+                    MediaStore.Audio.Media.ALBUM,
+                    MediaStore.Audio.Media.DURATION,
+                    MediaStore.Audio.Media.SIZE,
+                    MediaStore.Audio.Media.DATE_ADDED
+                )
+
+                contentResolver.query(
+                    collection,
+                    projection,
+                    "${MediaStore.Audio.Media.IS_MUSIC} != 0",
+                    null,
+                    "${MediaStore.Audio.Media.DATE_ADDED} DESC"
+                )?.use { cursor ->
+                    val idCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
+                    val titleCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
+                    val artistCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
+                    val albumCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
+                    val durationCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
+                    val sizeCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.SIZE)
+                    val dateCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
+
+                    while (cursor.moveToNext()) {
+                        val id = cursor.getLong(idCol)
+                        found.add(
+                            LocalTrack(
+                                ContentUris.withAppendedId(collection, id),
+                                cursor.getString(titleCol) ?: "Unknown song",
+                                cursor.getString(artistCol) ?: "Unknown artist",
+                                cursor.getString(albumCol) ?: "Unknown album",
+                                cursor.getLong(durationCol),
+                                cursor.getLong(sizeCol),
+                                cursor.getLong(dateCol)
+                            )
+                        )
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    status.text = "Music scan failed: ${e.localizedMessage}"
+                }
+                return@execute
+            }
+
+            runOnUiThread {
+                localTracks.clear()
+                localTracks.addAll(found)
+                renderLocalTracks()
+                status.text = "Found ${found.size} music tracks on your phone."
+            }
+        }
+    }
+
+    private fun renderLocalTracks() {
+        if (!::localResults.isInitialized) return
+
+        val term = if (::localSearch.isInitialized)
+            localSearch.text.toString().trim().lowercase() else ""
+
+        val filtered = localTracks.filter {
+            it.title.lowercase().contains(term) ||
+            it.artist.lowercase().contains(term) ||
+            it.album.lowercase().contains(term)
+        }
+
+        val sorted = when (sortModes[sortIndex]) {
+            "Title A-Z" -> filtered.sortedBy { it.title.lowercase() }
+            "Artist A-Z" -> filtered.sortedBy { it.artist.lowercase() }
+            "Longest" -> filtered.sortedByDescending { it.duration }
+            "Largest" -> filtered.sortedByDescending { it.size }
+            else -> filtered.sortedByDescending { it.dateAdded }
+        }
+
+        localResults.removeAllViews()
+
+        val count = TextView(this).apply {
+            text = "${sorted.size} songs"
+            textSize = 12f
+            setTextColor(0xFFBFA8D8.toInt())
+            setPadding(4, 12, 4, 8)
+        }
+        localResults.addView(count)
+
+        sorted.take(150).forEach { track ->
+            val minutes = track.duration / 60000
+            val seconds = (track.duration / 1000) % 60
+            val sizeMb = track.size / (1024.0 * 1024.0)
+
+            val item = Button(this).apply {
+                text = "${track.title}\n${track.artist} • ${track.album}\n${minutes}:${seconds.toString().padStart(2, '0')} • ${"%.1f".format(sizeMb)} MB"
+                isAllCaps = false
+                textSize = 12f
+                setTextColor(Color.WHITE)
+                setOnClickListener {
+                    play(track.uri, track.title, track.artist)
+                }
+            }
+            localResults.addView(item)
+        }
+
+        if (sorted.isEmpty()) {
+            val empty = TextView(this).apply {
+                text = if (localTracks.isEmpty())
+                    "No music scanned yet. Tap Scan phone music."
+                else "No matching songs. Try another search."
+                setTextColor(0xFFB8AEC5.toInt())
+                setPadding(4, 12, 4, 12)
+            }
+            localResults.addView(empty)
+        }
     }
 
     private fun connectController() {

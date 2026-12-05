@@ -1,24 +1,37 @@
 name: Swing Music Android build
+
 on:
   workflow_dispatch:
   push:
     branches: [ main ]
+
 permissions:
   contents: read
+
 jobs:
   debug-apk:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
+
       - name: Build debug APK
         run: gradle :app:assembleDebug
+
+      - name: Print APK signing fingerprints
+        run: |
+          APK=$(find app/build/outputs/apk/debug -name '*.apk' -print -quit)
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
+          "$APKSIGNER" verify --print-certs "$APK"
+
       - uses: actions/upload-artifact@v4
         with:
           name: swing-music-debug-apk
@@ -31,29 +44,36 @@ jobs:
       SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
       SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
       SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+
     steps:
       - name: Skip signed release when upload key is not configured
         if: ${{ env.KEYSTORE_BASE64 == '' }}
         run: echo "No signing secrets configured. Debug APK build is available; signed AAB skipped."
+
       - uses: actions/checkout@v4
         if: ${{ env.KEYSTORE_BASE64 != '' }}
+
       - uses: actions/setup-java@v4
         if: ${{ env.KEYSTORE_BASE64 != '' }}
         with:
           distribution: temurin
           java-version: '17'
+
       - uses: gradle/actions/setup-gradle@v4
         if: ${{ env.KEYSTORE_BASE64 != '' }}
         with:
           gradle-version: '8.13'
+
       - name: Restore signing key
         if: ${{ env.KEYSTORE_BASE64 != '' }}
         run: |
           echo "$KEYSTORE_BASE64" | base64 --decode > swing-upload.jks
           echo "SIGNING_KEYSTORE_PATH=$GITHUB_WORKSPACE/swing-upload.jks" >> "$GITHUB_ENV"
+
       - name: Build signed Android App Bundle
         if: ${{ env.KEYSTORE_BASE64 != '' }}
         run: gradle :app:bundleRelease
+
       - uses: actions/upload-artifact@v4
         if: ${{ env.KEYSTORE_BASE64 != '' }}
         with:
