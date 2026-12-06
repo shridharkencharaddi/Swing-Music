@@ -137,7 +137,7 @@ class MainActivity : AppCompatActivity() {
                 textSize = 14f
                 setTextColor(white)
                 setHintTextColor(muted)
-                singleLine = true
+                setSingleLine(true)
                 setPadding(dp(14), dp(10), dp(14), dp(10))
                 background = rounded(cardColor, 12)
             }
@@ -224,7 +224,7 @@ class MainActivity : AppCompatActivity() {
                 setPadding(dp(2), dp(8), dp(2), dp(20))
             }
             val scroll = ScrollView(this).apply {
-                fillViewport = true
+                setFillViewport(true)
                 isVerticalScrollBarEnabled = false
                 addView(content)
             }
