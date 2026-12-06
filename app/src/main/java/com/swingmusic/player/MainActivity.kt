@@ -734,29 +734,29 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        val item = MediaItem.Builder()
-            .setUri(uri)
-            .setMediaMetadata(
-                MediaMetadata.Builder()
-                    .setTitle(title)
-                    .setArtist(artist)
-                    .build()
-            )
-            .build()
+        try {
+            val item = MediaItem.Builder()
+                .setUri(uri)
+                .setMediaMetadata(
+                    MediaMetadata.Builder()
+                        .setTitle(title)
+                        .setArtist(artist)
+                        .build()
+                )
+                .build()
 
-        val wasEmpty = player.mediaItemCount == 0
-        val wasEnded = player.playbackState == Player.STATE_ENDED
-
-        player.addMediaItem(item)
-
-        if (wasEmpty || wasEnded) {
-            player.seekToDefaultPosition(player.mediaItemCount - 1)
+            val nextIndex = player.mediaItemCount
+            player.addMediaItem(item)
+            player.seekTo(nextIndex, 0)
             player.prepare()
             player.play()
-        }
 
-        currentTrack.text = "♫   $title • $artist"
-        status.text = "Added to queue: $title"
+            currentTrack.text = "♫   $title • $artist"
+            status.text = "Now playing: $title"
+        } catch (e: Exception) {
+            status.text = "Playback failed: ${e.localizedMessage}"
+            toast("Could not play this song")
+        }
     }
 
     private fun searchJamendo() {
