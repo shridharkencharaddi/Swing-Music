@@ -91,248 +91,458 @@ class MainActivity : AppCompatActivity() {
 
 
     private fun buildUi() {
+        val bg = Color.parseColor("#0B0B14")
+        val cardColor = Color.parseColor("#171724")
+        val accent = Color.parseColor("#8B5CF6")
+        val white = Color.parseColor("#F5F3FF")
+        val muted = Color.parseColor("#AAA5B8")
+
         fun dp(value: Int): Int =
             (value * resources.displayMetrics.density).toInt()
 
-        fun panel(color: Int = 0xFF171322.toInt()): GradientDrawable =
+        fun rounded(color: Int, radius: Int = 18): GradientDrawable =
             GradientDrawable().apply {
                 setColor(color)
-                cornerRadius = dp(18).toFloat()
-                setStroke(dp(1), 0xFF34264A.toInt())
+                cornerRadius = dp(radius).toFloat()
             }
 
-        fun label(value: String, size: Float, color: Int = Color.WHITE) =
-            TextView(this).apply {
-                text = value
-                textSize = size
-                setTextColor(color)
-            }
-
-        fun heading(value: String) = label(value, 20f).apply {
-            setPadding(0, dp(22), 0, dp(12))
+        fun text(
+            value: String,
+            size: Float = 15f,
+            color: Int = white,
+            bold: Boolean = false
+        ): TextView = TextView(this).apply {
+            this.text = value
+            textSize = size
+            setTextColor(color)
+            if (bold) setTypeface(null, android.graphics.Typeface.BOLD)
+            setPadding(dp(4), dp(7), dp(4), dp(7))
         }
 
-        fun button(value: String, action: () -> Unit) =
+        fun makeButton(value: String, action: () -> Unit): Button =
             Button(this).apply {
                 text = value
                 textSize = 13f
                 isAllCaps = false
                 setTextColor(Color.WHITE)
-                background = panel(0xFF7028D8.toInt())
-                setPadding(dp(10), dp(8), dp(10), dp(8))
+                background = rounded(accent, 14)
+                backgroundTintList = null
+                setPadding(dp(12), dp(7), dp(12), dp(7))
                 setOnClickListener { action() }
             }
 
-        fun field(hintText: String) = EditText(this).apply {
-            hint = hintText
-            textSize = 14f
-            setHintTextColor(0xFF9A91A8.toInt())
-            setTextColor(Color.WHITE)
-            setSingleLine(true)
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-            background = panel()
+        fun makeField(hintText: String): EditText =
+            EditText(this).apply {
+                hint = hintText
+                textSize = 14f
+                setTextColor(white)
+                setHintTextColor(muted)
+                singleLine = true
+                setPadding(dp(14), dp(10), dp(14), dp(10))
+                background = rounded(cardColor, 12)
+            }
+
+        fun addGap(layout: LinearLayout, height: Int = 12) {
+            layout.addView(View(this), LinearLayout.LayoutParams(
+                1, dp(height)
+            ))
+        }
+
+        fun addHeading(layout: LinearLayout, value: String) {
+            val heading = text(value, 21f, white, true)
+            layout.addView(heading)
+            addGap(layout, 5)
+        }
+
+        fun addInfoCard(layout: LinearLayout, title: String, message: String) {
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(16), dp(13), dp(16), dp(13))
+                background = rounded(cardColor)
+            }
+            card.addView(text(title, 16f, white, true))
+            card.addView(text(message, 13f, muted))
+            layout.addView(card, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ))
+            addGap(layout)
         }
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(12), dp(16), dp(8))
-            setBackgroundColor(0xFF09070F.toInt())
+            setBackgroundColor(bg)
+            setPadding(dp(15), dp(8), dp(15), dp(5))
         }
 
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(2), dp(4), dp(2), dp(24))
-        }
-
-        val scroll = ScrollView(this).apply {
-            isFillViewport = true
-            addView(content)
-        }
-
-        // Brand header
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(8), 0, dp(18))
+            setPadding(dp(5), dp(8), dp(5), dp(12))
         }
+        val brand = text("♫  SWING MUSIC", 21f, white, true)
+        header.addView(brand, LinearLayout.LayoutParams(
+            0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+        ))
+        header.addView(text("MUSIC PLAYER", 10f, muted, true))
+        root.addView(header)
 
-        val logo = label("♫", 30f).apply {
-            gravity = Gravity.CENTER
-            background = panel(0xFF7028D8.toInt())
-            setPadding(dp(12), dp(4), dp(12), dp(4))
-        }
-
-        val brand = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), 0, 0, 0)
-            addView(label("Swing Music", 23f))
-            addView(label("YOUR MUSIC. YOUR WORLD.", 9f, 0xFFB9A6D5.toInt()))
-        }
-
-        header.addView(logo)
-        header.addView(brand)
-        header.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        header.addView(label("●", 15f, 0xFFB65CFF.toInt()))
-        content.addView(header)
-
-        // Hero panel
-        val hero = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(22), dp(20), dp(20))
-            background = panel(0xFF211039.toInt())
-        }
-
-        hero.addView(label("FEEL EVERY BEAT", 11f, 0xFFD6A9FF.toInt()))
-        hero.addView(label("Feel the Music.", 30f).apply {
-            setPadding(0, dp(8), 0, dp(4))
-        })
-        hero.addView(label("Discover your sound. Play it your way.", 13f, 0xFFD0C5DC.toInt()))
-        hero.addView(button("♫   Choose Music") {
-            pickAudio.launch(arrayOf("audio/*"))
-        }.apply {
-            setPadding(dp(12), dp(4), dp(12), dp(4))
-        })
-        content.addView(hero)
-
-        // Status
-        status = label("Connecting to your music player…", 12f, 0xFFBFA8D8.toInt()).apply {
-            setPadding(dp(4), dp(12), dp(4), dp(4))
-        }
-        content.addView(status)
-
-        // Library section
-        val librarySection = LinearLayout(this).apply {
+        val screenHost = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
-        librarySection.addView(heading("Your Library"))
-        librarySection.addView(label(
-            "Find and play music stored on your phone.",
-            13f, 0xFFB8AEC5.toInt()
+        root.addView(screenHost, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
 
-        localSearch = field("Search songs, artists or albums")
-        librarySection.addView(localSearch)
-
-        librarySection.addView(button("⌕   Search my library") {
-            renderLocalTracks()
-        })
-
-        sortButton = button("Sort: Recently added") {
+        // These views are used by the existing music functions.
+        status = text("Ready to scan your music", 13f, muted)
+        clientId = makeField("Jamendo Client ID")
+        query = makeField("Search songs or artists")
+        streamUrl = makeField("Paste audio stream URL")
+        streamName = makeField("Song name")
+        results = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        currentTrack = text("Nothing playing", 13f, white, true)
+        localResults = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        localSearch = makeField("Search songs on your phone")
+        sortButton = makeButton("Sort: Recently added") {
             sortIndex = (sortIndex + 1) % sortModes.size
             sortButton.text = "Sort: ${sortModes[sortIndex]}"
             renderLocalTracks()
         }
-        librarySection.addView(sortButton)
 
-        librarySection.addView(button("↻   Scan phone music") {
-            ensureAudioPermission()
-        })
+        val pages = linkedMapOf<String, ScrollView>()
+        val navButtons = linkedMapOf<String, Button>()
+        var navigateTo: (String) -> Unit = {}
 
-        localResults = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-        }
-        librarySection.addView(localResults)
-
-        librarySection.addView(button("＋   Select songs manually") {
-            pickAudio.launch(arrayOf("audio/*"))
-        })
-        content.addView(librarySection)
-
-        // Search section
-        val searchSection = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-        }
-        searchSection.addView(heading("Explore Music"))
-        searchSection.addView(label("Search online music", 14f, 0xFFBFA8D8.toInt()))
-        clientId = field("Jamendo Client ID")
-        query = field("Search song, artist or keyword")
-        searchSection.addView(clientId)
-        searchSection.addView(query)
-        searchSection.addView(button("⌕   Search Jamendo") { searchJamendo() })
-        results = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-        }
-        searchSection.addView(results)
-
-        searchSection.addView(heading("Play from a link"))
-        streamName = field("Song or stream name")
-        streamUrl = field("HTTPS audio stream URL")
-        searchSection.addView(streamName)
-        searchSection.addView(streamUrl)
-        searchSection.addView(button("▶   Play audio link") {
-            val url = streamUrl.text.toString().trim()
-            if (!url.startsWith("https://")) {
-                toast("Please use a valid HTTPS audio link")
-            } else {
-                play(
-                    Uri.parse(url),
-                    streamName.text.toString().ifBlank { "Online stream" }
-                )
+        fun makePage(): Pair<ScrollView, LinearLayout> {
+            val content = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(2), dp(8), dp(2), dp(20))
             }
-        })
-        content.addView(searchSection)
+            val scroll = ScrollView(this).apply {
+                fillViewport = true
+                isVerticalScrollBarEnabled = false
+                addView(content)
+            }
+            return Pair(scroll, content)
+        }
 
-        // Honest empty state until songs are selected
-        content.addView(heading("Recently Played"))
-        content.addView(label(
-            "Your listening history will appear here as you play music.",
-            13f, 0xFFB8AEC5.toInt()
+        // HOME PAGE
+        run {
+            val (page, content) = makePage()
+            pages["Home"] = page
+
+            content.addView(text("YOUR MUSIC. YOUR WORLD.", 11f, accent, true))
+            addHeading(content, "Welcome to Swing Music")
+            addInfoCard(
+                content,
+                "Your music space",
+                "Listen to music stored on your phone or explore available online tracks."
+            )
+
+            content.addView(makeButton("Explore Online Music") {
+                navigateTo("Online")
+            }, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(48)
+            ))
+            addGap(content)
+
+            content.addView(makeButton("Play Offline Music") {
+                navigateTo("Offline")
+                ensureAudioPermission()
+            }, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(48)
+            ))
+            addGap(content, 22)
+
+            addHeading(content, "Discover Swing Music")
+            addInfoCard(
+                content,
+                "Offline music",
+                "Find and play audio files saved on your device."
+            )
+            addInfoCard(
+                content,
+                "Online music",
+                "Search the currently connected Jamendo music catalogue."
+            )
+            addInfoCard(
+                content,
+                "Your library",
+                "Your saved favourites, playlists and downloads will be developed in the next stages."
+            )
+        }
+
+        // ONLINE PAGE
+        run {
+            val (page, content) = makePage()
+            pages["Online"] = page
+
+            addHeading(content, "Online Music")
+            content.addView(text(
+                "Search and stream music available through Jamendo.",
+                13f, muted
+            ))
+            addGap(content)
+            content.addView(clientId, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(52)
+            ))
+            addGap(content)
+            content.addView(query, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(52)
+            ))
+            addGap(content)
+            content.addView(makeButton("Search Jamendo") {
+                searchJamendo()
+            }, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(48)
+            ))
+            addGap(content, 16)
+            content.addView(text("SEARCH RESULTS", 12f, accent, true))
+            content.addView(results)
+
+            addGap(content, 22)
+            addHeading(content, "Play from a link")
+            content.addView(text(
+                "Paste a direct audio stream URL that you are allowed to access.",
+                12f, muted
+            ))
+            addGap(content)
+            content.addView(streamName, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(52)
+            ))
+            addGap(content)
+            content.addView(streamUrl, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(52)
+            ))
+            addGap(content)
+            content.addView(makeButton("Play stream") {
+                val url = streamUrl.text.toString().trim()
+                if (url.startsWith("https://") || url.startsWith("http://")) {
+                    try {
+                        val name = streamName.text.toString().trim()
+                            .ifBlank { "Online stream" }
+                        controller?.setMediaItem(MediaItem.fromUri(url))
+                        controller?.prepare()
+                        controller?.play()
+                        currentTrack.text = name
+                    } catch (e: Exception) {
+                        Toast.makeText(
+                            this, "Could not play this stream",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                } else {
+                    Toast.makeText(
+                        this, "Enter a valid audio URL",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(48)
+            ))
+        }
+
+        // OFFLINE PAGE
+        run {
+            val (page, content) = makePage()
+            pages["Offline"] = page
+
+            addHeading(content, "Offline Music")
+            content.addView(text(
+                "Play audio files stored on your phone.",
+                13f, muted
+            ))
+            addGap(content)
+            content.addView(status)
+            addGap(content)
+            content.addView(makeButton("Scan phone for music") {
+                ensureAudioPermission()
+            }, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(48)
+            ))
+            addGap(content)
+            content.addView(localSearch, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(52)
+            ))
+            localSearch.addTextChangedListener(object :
+                android.text.TextWatcher {
+                override fun beforeTextChanged(
+                    s: CharSequence?, start: Int, count: Int, after: Int
+                ) {}
+                override fun onTextChanged(
+                    s: CharSequence?, start: Int, before: Int, count: Int
+                ) {
+                    renderLocalTracks()
+                }
+                override fun afterTextChanged(s: android.text.Editable?) {}
+            })
+            addGap(content)
+            content.addView(sortButton, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(45)
+            ))
+            addGap(content, 14)
+            content.addView(text("SONGS ON YOUR DEVICE", 12f, accent, true))
+            content.addView(localResults)
+        }
+
+        // LIBRARY PAGE
+        run {
+            val (page, content) = makePage()
+            pages["Library"] = page
+
+            addHeading(content, "Your Library")
+            content.addView(text(
+                "Your personal music collection.",
+                13f, muted
+            ))
+            addGap(content, 15)
+            addInfoCard(
+                content,
+                "♥  Favourites",
+                "A proper saved-favourites feature is planned. Songs will need to remain saved after closing the app."
+            )
+            addInfoCard(
+                content,
+                "♫  Playlists",
+                "Create and manage your own playlists in a future update."
+            )
+            addInfoCard(
+                content,
+                "↓  Downloads",
+                "Offline downloads are not enabled yet. We will add this only for music that is licensed for downloading."
+            )
+            addInfoCard(
+                content,
+                "On your phone",
+                "Your existing phone music is available from the Offline page."
+            )
+        }
+
+        // PREMIUM PAGE
+        run {
+            val (page, content) = makePage()
+            pages["Premium"] = page
+
+            content.addView(text("SWING MUSIC PLUS", 11f, Color.parseColor("#E9C46A"), true))
+            addHeading(content, "Premium")
+            addInfoCard(
+                content,
+                "More ways to enjoy music",
+                "Premium features are planned, including eligible offline downloads and additional player features."
+            )
+            addInfoCard(
+                content,
+                "Free online listening",
+                "Online tracks available in the catalogue can be streamed without purchasing a subscription."
+            )
+            addInfoCard(
+                content,
+                "Coming soon",
+                "Subscriptions and payments are not active yet. We will add secure billing after the features and licensing are ready."
+            )
+        }
+
+        // MINI PLAYER — stays visible on every page.
+        val miniPlayer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(7), dp(8), dp(7))
+            background = rounded(cardColor, 16)
+        }
+        val trackColumn = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        trackColumn.addView(currentTrack)
+        trackColumn.addView(text("SWING MUSIC PLAYER", 9f, muted))
+        miniPlayer.addView(trackColumn, LinearLayout.LayoutParams(
+            0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
         ))
 
-        // Mini player
-        val mini = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(10), dp(14), dp(8))
-            background = panel(0xFF171020.toInt())
+        val playPause = Button(this).apply {
+            text = "Play"
+            textSize = 13f
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            background = rounded(accent, 14)
+            backgroundTintList = null
         }
-
-        currentTrack = label("♫   No song playing", 14f)
-        mini.addView(currentTrack)
-
-        val controls = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
+        playPause.setOnClickListener {
+            val player = controller
+            if (player != null) {
+                if (player.isPlaying) {
+                    player.pause()
+                    playPause.text = "Play"
+                } else {
+                    player.play()
+                    playPause.text = "Pause"
+                }
+            } else {
+                Toast.makeText(this, "Player is connecting", Toast.LENGTH_SHORT).show()
+            }
         }
-        controls.addView(button("|◀") { controller?.seekToPreviousMediaItem() })
-        controls.addView(button("▶ / ❚❚") {
-            controller?.let { if (it.isPlaying) it.pause() else it.play() }
-        })
-        controls.addView(button("▶|") { controller?.seekToNextMediaItem() })
-        controls.addView(button("■") {
-            controller?.stop()
-            currentTrack.text = "♫   Playback stopped"
-            status.text = "Playback stopped"
-        })
-        mini.addView(controls)
+        miniPlayer.addView(playPause, LinearLayout.LayoutParams(
+            dp(75), dp(43)
+        ))
+        miniPlayer.addView(makeButton("Next") {
+            controller?.seekToNextMediaItem()
+        }, LinearLayout.LayoutParams(dp(70), dp(43)))
 
-        // Bottom navigation
+        root.addView(miniPlayer, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(62)
+        ))
+        addGap(root, 7)
+
+        // BOTTOM NAVIGATION
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(0, dp(6), 0, 0)
+            setPadding(0, dp(4), 0, dp(4))
         }
 
-        fun navButton(name: String, target: View) {
-            nav.addView(button(name) {
-                scroll.post {
-                    scroll.smoothScrollTo(0, target.top)
+        val navNames = listOf("Home", "Online", "Offline", "Library", "Premium")
+        navNames.forEach { name ->
+            val navButton = Button(this).apply {
+                text = name
+                textSize = 10f
+                isAllCaps = false
+                setTextColor(muted)
+                background = rounded(bg, 12)
+                backgroundTintList = null
+                setPadding(dp(2), dp(5), dp(2), dp(5))
+                setOnClickListener { navigateTo(name) }
+            }
+            navButtons[name] = navButton
+            nav.addView(navButton, LinearLayout.LayoutParams(
+                0, dp(48), 1f
+            ))
+        }
+
+        navigateTo = { name ->
+            val selectedPage = pages[name]
+            if (selectedPage != null) {
+                screenHost.removeAllViews()
+                screenHost.addView(selectedPage, LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.MATCH_PARENT
+                ))
+                navButtons.forEach { (pageName, navButton) ->
+                    val selected = pageName == name
+                    navButton.setTextColor(if (selected) accent else muted)
+                    navButton.background = rounded(
+                        if (selected) cardColor else bg, 12
+                    )
                 }
-            }, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
-                marginEnd = dp(3)
-            })
+            }
         }
 
-        navButton("⌂ Home", content)
-        navButton("⌕ Search", searchSection)
-        navButton("♫ Library", librarySection)
-        navButton("♥ Likes", librarySection)
-
-        root.addView(scroll, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
-        ))
-        root.addView(mini)
         root.addView(nav)
         setContentView(root)
+        navigateTo("Home")
     }
 
     private fun ensureAudioPermission() {
