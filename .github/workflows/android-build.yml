@@ -38,7 +38,7 @@ jobs:
           set +e
           gradle :app:assembleDebug --stacktrace --console=plain > build-log.txt 2>&1
           RESULT=$?
-          grep -n -A 8 -B 5 -E 'Manifest merger failed|Attribute application@|AndroidManifest.xml|What went wrong' build-log.txt | tail -n 100 || tail -n 60 build-log.txt
+          grep -n -A 12 -B 5 -E 'e: |error:|MainActivity.kt|compileDebugKotlin|What went wrong|Manifest merger failed' build-log.txt | tail -n 160 || tail -n 100 build-log.txt
           exit "$RESULT"
 
       - name: Upload diagnostic log
